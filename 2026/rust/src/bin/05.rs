@@ -3,10 +3,10 @@ advent_of_code::solution!(5);
 use std::{collections::HashSet, str::FromStr};
 
 enum Button {
-    Append(u32),
-    Multiply(u32),
-    Divide(u32),
-    Replace(u32, u32),
+    Append(u8),
+    Multiply(u8),
+    Divide(u8),
+    Replace(u8, u8),
     Octal,
     Backspace,
 }
@@ -21,11 +21,11 @@ impl FromStr for Button {
     fn from_str(input: &str) -> Result<Self, Self::Err> {
         match input {
             s if s.starts_with("*") => {
-                let value = s[1..].parse::<u32>()?;
+                let value = s[1..].parse::<u8>()?;
                 Ok(Button::Multiply(value))
             }
             s if s.starts_with("/") => {
-                let value = s[1..].parse::<u32>()?;
+                let value = s[1..].parse::<u8>()?;
                 if value == 0 {
                     return Err(ParseError::ParseButtonError(input.to_string()));
                 }
@@ -36,13 +36,13 @@ impl FromStr for Button {
                 if parts.len() != 2 {
                     return Err(ParseError::ParseButtonError(input.to_string()));
                 }
-                let from = parts[0].parse::<u32>()?;
-                let to = parts[1].parse::<u32>()?;
+                let from = parts[0].parse::<u8>()?;
+                let to = parts[1].parse::<u8>()?;
                 Ok(Button::Replace(from, to))
             }
             "oct" => Ok(Button::Octal),
             "bksp" => Ok(Button::Backspace),
-            s if let Ok(number) = s.parse::<u32>() => Ok(Button::Append(number)),
+            s if let Ok(number) = s.parse::<u8>() => Ok(Button::Append(number)),
             _ => Err(ParseError::ParseButtonError(input.to_string())),
         }
     }
@@ -62,7 +62,7 @@ impl FromStr for Day05 {
     fn from_str(input: &str) -> Result<Self, Self::Err> {
         let buttons = input
             .split_whitespace()
-            .map(|s| s.trim_matches(|c| c == '[' || c == ']'))
+            .map(|s| s.trim_matches(['[', ']']))
             .map(Button::from_str)
             .collect::<Result<Vec<Button>, ParseError>>()?;
 
