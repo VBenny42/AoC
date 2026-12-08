@@ -36,17 +36,33 @@ impl FromStr for Day08 {
     }
 }
 
-fn step(input: &str, n: usize) -> String {
-    let cut = &input[n - 1..(n - 1 + n)];
+impl Day08 {
+    fn get_base_index(&self, index: usize) -> usize {
+        let length = self.seed.len();
+        let mut index = index;
 
-    let mut builder = String::with_capacity(input.len() + cut.len());
-    builder.push_str(input);
+        while index > length {
+            let position = index - length;
+            // Find triangular term that position is in
+            let term = (8 * position).isqrt().div_ceil(2);
+            // Spot that position is in relative to that term's block
+            index = ((term * (term + 3)) / 2) - position;
+        }
 
-    for c in cut.chars().rev() {
-        builder.push(c);
+        index
     }
 
-    builder
+    fn build_password(&self) -> String {
+        let mut password = String::with_capacity(8);
+
+        for i in self.start..self.start + self.length {
+            // 1-indexed
+            let position = self.get_base_index(i) - 1;
+            password.push_str(&self.seed[position..position + 1]);
+        }
+
+        password
+    }
 }
 
 pub fn part_one(input: &str) -> Option<String> {
@@ -58,14 +74,7 @@ pub fn part_one(input: &str) -> Option<String> {
         }
     };
 
-    let mut n = 1;
-    let mut input = day.seed;
-    while input.len() <= day.start + day.length {
-        input = step(&input, n);
-        n += 1;
-    }
-
-    Some(input[day.start - 1..day.start - 1 + day.length].to_string())
+    Some(day.build_password())
 }
 
 pub fn part_two(input: &str) -> Option<String> {
@@ -77,16 +86,9 @@ pub fn part_two(input: &str) -> Option<String> {
         }
     };
 
-    day.length += 100000000000000;
+    day.start += 100000000000000;
 
-    let mut n = 1;
-    let mut input = day.seed;
-    while input.len() <= day.start + day.length {
-        input = step(&input, n);
-        n += 1;
-    }
-
-    Some(input[day.start - 1..day.start - 1 + day.length].to_string())
+    Some(day.build_password())
 }
 
 #[cfg(test)]
