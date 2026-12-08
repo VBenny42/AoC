@@ -9,6 +9,8 @@ use std::{
     str::FromStr,
 };
 
+use itertools::Itertools;
+
 #[derive(Debug, Clone)]
 enum Location {
     Coordinate(i32, i32),
@@ -26,41 +28,31 @@ impl FromStr for Instruction {
     type Err = ParseError;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
-        match input {
-            s if s.contains("at") => {
-                let parts = s.split_once(" is at ").unwrap();
-                let sequence = parts.0;
-                let mut coordinates = parts.1.splitn(2, ",");
-                let x: i32 = coordinates.next().unwrap().parse()?;
-                let y: i32 = coordinates.next().unwrap().parse()?;
+        let segments = input.split_whitespace().collect_vec();
 
+        match segments.as_slice() {
+            [seq, "is", "at", coordinates] => {
+                let (x, y) = coordinates.split_once(",").unwrap();
+                let x: i32 = x.parse()?;
+                let y: i32 = y.parse()?;
                 Ok(Instruction {
-                    sequence: sequence.to_string(),
+                    sequence: seq.to_string(),
                     location: Location::Coordinate(x, y),
                 })
             }
-            s if s.contains("from") => {
-                let mut parts = s.split_whitespace();
-                let sequence = parts.next().unwrap();
-                let mut coordinates = parts.nth(1).unwrap().splitn(2, ",");
-                let x: i32 = coordinates.next().unwrap().parse()?;
-                let y: i32 = coordinates.next().unwrap().parse()?;
-                let source = parts.nth(1).unwrap();
-
+            [seq, "is", coordinates, "from", source] => {
+                let (x, y) = coordinates.split_once(",").unwrap();
+                let x: i32 = x.parse()?;
+                let y: i32 = y.parse()?;
                 Ok(Instruction {
-                    sequence: sequence.to_string(),
+                    sequence: seq.to_string(),
                     location: Location::Relative(source.to_string(), x, y),
                 })
             }
-            s if s.contains("between") => {
-                let (sequence, right) = s.split_once(" is between ").unwrap();
-                let (x, y) = right.split_once(" and ").unwrap();
-
-                Ok(Instruction {
-                    sequence: sequence.to_string(),
-                    location: Location::Between(x.to_string(), y.to_string()),
-                })
-            }
+            [seq, "is", "between", x, "and", y] => Ok(Instruction {
+                sequence: seq.to_string(),
+                location: Location::Between(x.to_string(), y.to_string()),
+            }),
             _ => Err(ParseError::ParseLocationError(input.to_string())),
         }
     }
