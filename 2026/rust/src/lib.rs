@@ -48,13 +48,13 @@ impl Display for Point {
         if DIRECTIONS_ALL.contains(self) {
             match *self {
                 UP => write!(f, "Direction::Up"),
-                DOWN => write!(f, "Direction::DOWN"),
-                LEFT => write!(f, "Direction::LEFT"),
-                RIGHT => write!(f, "Direction::RIGHT"),
-                UP_LEFT => write!(f, "Direction::UP_LEFT"),
-                UP_RIGHT => write!(f, "Direction::UP_RIGHT"),
-                DOWN_LEFT => write!(f, "Direction::DOWN_LEFT"),
-                DOWN_RIGHT => write!(f, "Direction::DOWN_RIGHT"),
+                DOWN => write!(f, "Direction::Down"),
+                LEFT => write!(f, "Direction::Left"),
+                RIGHT => write!(f, "Direction::Right"),
+                UP_LEFT => write!(f, "Direction::Up_Left"),
+                UP_RIGHT => write!(f, "Direction::Up_Right"),
+                DOWN_LEFT => write!(f, "Direction::Down_Left"),
+                DOWN_RIGHT => write!(f, "Direction::Down_Right"),
                 _ => unreachable!(),
             }
         } else {
@@ -68,13 +68,13 @@ impl Debug for Point {
         if DIRECTIONS_ALL.contains(self) {
             match *self {
                 UP => write!(f, "Direction::Up"),
-                DOWN => write!(f, "Direction::DOWN"),
-                LEFT => write!(f, "Direction::LEFT"),
-                RIGHT => write!(f, "Direction::RIGHT"),
-                UP_LEFT => write!(f, "Direction::UP_LEFT"),
-                UP_RIGHT => write!(f, "Direction::UP_RIGHT"),
-                DOWN_LEFT => write!(f, "Direction::DOWN_LEFT"),
-                DOWN_RIGHT => write!(f, "Direction::DOWN_RIGHT"),
+                DOWN => write!(f, "Direction::Down"),
+                LEFT => write!(f, "Direction::Left"),
+                RIGHT => write!(f, "Direction::Right"),
+                UP_LEFT => write!(f, "Direction::Up_Left"),
+                UP_RIGHT => write!(f, "Direction::Up_Right"),
+                DOWN_LEFT => write!(f, "Direction::Down_Left"),
+                DOWN_RIGHT => write!(f, "Direction::Down_Right"),
                 _ => unreachable!(),
             }
         } else {
@@ -88,14 +88,6 @@ impl From<(usize, usize)> for Point {
         Point {
             x: value.0 as isize,
             y: value.1 as isize,
-        }
-    }
-}
-impl From<(&usize, &usize)> for Point {
-    fn from(value: (&usize, &usize)) -> Self {
-        Point {
-            x: *value.0 as isize,
-            y: *value.1 as isize,
         }
     }
 }

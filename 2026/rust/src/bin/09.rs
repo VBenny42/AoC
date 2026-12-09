@@ -4,7 +4,7 @@ use std::{fmt::Display, str::FromStr};
 
 #[allow(unused_imports)]
 use advent_of_code::GridExt;
-use advent_of_code::{DIRECTIONS_CARDINAL, Direction,Grid, Point};
+use advent_of_code::{DIRECTIONS_CARDINAL, Direction, Grid, Point};
 use image::{ImageBuffer, Rgb};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -75,15 +75,13 @@ struct Day09 {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum DayError {
+pub enum ParseError {
     #[error("Invalid Character in input: {0}")]
     InvalidCharacter(char),
-    #[error("Point is out of bounds: {0}")]
-    OutOfBounds(Point),
 }
 
 impl FromStr for Day09 {
-    type Err = DayError;
+    type Err = ParseError;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
         let mut non_obstructions = 0;
@@ -122,7 +120,7 @@ impl FromStr for Day09 {
                             non_obstructions += 1;
                             Ok(Tile::J)
                         }
-                        _ => Err(DayError::InvalidCharacter(ch)),
+                        _ => Err(ParseError::InvalidCharacter(ch)),
                     })
                     .collect::<Result<Vec<Tile>, Self::Err>>()
             })
@@ -166,6 +164,20 @@ fn get_tile(point: Point, neighbors: &[Point]) -> Option<Tile> {
         let [d_1, d_2] = tile.get_directions().unwrap();
         neighbors.contains(&(point + d_1)) && neighbors.contains(&(point + d_2))
     })
+}
+
+fn hue_to_rgb(hue: f32) -> Rgb<u8> {
+    let h = hue.rem_euclid(360.0) / 60.0;
+    let x = 1.0 - (h % 2.0 - 1.0).abs();
+    let (r, g, b) = match h as u32 {
+        0 => (1.0, x, 0.0),
+        1 => (x, 1.0, 0.0),
+        2 => (0.0, 1.0, x),
+        3 => (0.0, x, 1.0),
+        4 => (x, 0.0, 1.0),
+        _ => (1.0, 0.0, x),
+    };
+    Rgb([(r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8])
 }
 
 impl Day09 {
@@ -264,19 +276,21 @@ impl Day09 {
     fn to_image(&self) -> ImageBuffer<Rgb<u8>, Vec<u8>> {
         let width = (self.grid[0].len() * 3) as u32;
         let height = (self.grid.len() * 3) as u32;
-        let mut img = ImageBuffer::new(width, height);
+        let mut img = ImageBuffer::<Rgb<u8>, Vec<u8>>::new(width, height);
 
         let mut tile_to_pixel = |x: usize, y: usize, pixel: [[u8; 3]; 3]| {
             for (dy, row) in pixel.iter().enumerate() {
+                let py = y * 3 + dy;
+                // 0..300 degrees so the bottom doesn't wrap back around to red
+                let line_color = hue_to_rgb(py as f32 / height as f32 * 300.0);
+
                 for (dx, &value) in row.iter().enumerate() {
-                    let color = if value == 0 {
-                        Rgb([255, 255, 255])
-                    } else if value == 2 {
-                        Rgb([100, 100, 100])
-                    } else {
-                        Rgb([0, 0, 0])
+                    let color = match value {
+                        1 => line_color,
+                        2 => Rgb([0, 0, 0]),
+                        _ => Rgb([100, 100, 100]),
                     };
-                    img.put_pixel((x * 3 + dx) as u32, (y * 3 + dy) as u32, color);
+                    img.put_pixel((x * 3 + dx) as u32, py as u32, color);
                 }
             }
         };
