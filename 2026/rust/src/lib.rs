@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::fmt::{Debug, Display};
 
 use image::ImageBuffer;
 
@@ -37,7 +37,7 @@ pub trait GridExt<T> {
         T: std::fmt::Display;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Point {
     pub x: isize,
     pub y: isize,
@@ -45,7 +45,58 @@ pub struct Point {
 
 impl Display for Point {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "(x: {}, y: {})", self.x, self.y)
+        if DIRECTIONS_ALL.contains(self) {
+            match *self {
+                UP => write!(f, "Direction::Up"),
+                DOWN => write!(f, "Direction::DOWN"),
+                LEFT => write!(f, "Direction::LEFT"),
+                RIGHT => write!(f, "Direction::RIGHT"),
+                UP_LEFT => write!(f, "Direction::UP_LEFT"),
+                UP_RIGHT => write!(f, "Direction::UP_RIGHT"),
+                DOWN_LEFT => write!(f, "Direction::DOWN_LEFT"),
+                DOWN_RIGHT => write!(f, "Direction::DOWN_RIGHT"),
+                _ => unreachable!(),
+            }
+        } else {
+            write!(f, "(x: {}, y: {})", self.x, self.y)
+        }
+    }
+}
+
+impl Debug for Point {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if DIRECTIONS_ALL.contains(self) {
+            match *self {
+                UP => write!(f, "Direction::Up"),
+                DOWN => write!(f, "Direction::DOWN"),
+                LEFT => write!(f, "Direction::LEFT"),
+                RIGHT => write!(f, "Direction::RIGHT"),
+                UP_LEFT => write!(f, "Direction::UP_LEFT"),
+                UP_RIGHT => write!(f, "Direction::UP_RIGHT"),
+                DOWN_LEFT => write!(f, "Direction::DOWN_LEFT"),
+                DOWN_RIGHT => write!(f, "Direction::DOWN_RIGHT"),
+                _ => unreachable!(),
+            }
+        } else {
+            write!(f, "(x: {}, y: {})", self.x, self.y)
+        }
+    }
+}
+
+impl From<(usize, usize)> for Point {
+    fn from(value: (usize, usize)) -> Self {
+        Point {
+            x: value.0 as isize,
+            y: value.1 as isize,
+        }
+    }
+}
+impl From<(&usize, &usize)> for Point {
+    fn from(value: (&usize, &usize)) -> Self {
+        Point {
+            x: *value.0 as isize,
+            y: *value.1 as isize,
+        }
     }
 }
 
@@ -72,6 +123,66 @@ impl std::ops::Sub for Point {
         Point {
             x: self.x - other.x,
             y: self.y - other.y,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+impl From<Direction> for Point {
+    fn from(dir: Direction) -> Self {
+        match dir {
+            Direction::Up => UP,
+            Direction::Down => DOWN,
+            Direction::Left => LEFT,
+            Direction::Right => RIGHT,
+        }
+    }
+}
+
+impl std::ops::Add<Direction> for Point {
+    type Output = Point;
+
+    fn add(self, dir: Direction) -> Point {
+        self + Point::from(dir)
+    }
+}
+
+impl std::ops::AddAssign<Direction> for Point {
+    fn add_assign(&mut self, rhs: Direction) {
+        *self = *self + rhs
+    }
+}
+
+impl Direction {
+    pub const ALL: [Direction; 4] = [
+        Direction::Up,
+        Direction::Down,
+        Direction::Left,
+        Direction::Right,
+    ];
+
+    pub fn opposite(self) -> Direction {
+        match self {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+
+    pub fn offset(self) -> Point {
+        match self {
+            Direction::Up => UP,
+            Direction::Down => DOWN,
+            Direction::Left => LEFT,
+            Direction::Right => RIGHT,
         }
     }
 }

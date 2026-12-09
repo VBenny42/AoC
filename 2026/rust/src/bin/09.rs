@@ -3,7 +3,8 @@ advent_of_code::solution!(9);
 use std::{fmt::Display, str::FromStr};
 
 #[allow(unused_imports)]
-use advent_of_code::{DOWN, Grid, GridExt, LEFT, Point, RIGHT, UP};
+use advent_of_code::GridExt;
+use advent_of_code::{DIRECTIONS_CARDINAL, Direction,Grid, Point};
 use image::{ImageBuffer, Rgb};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -18,36 +19,6 @@ enum Tile {
     J,
 }
 
-#[derive(Clone, Copy)]
-enum Dir {
-    Up,
-    Down,
-    Left,
-    Right,
-}
-
-impl Dir {
-    const ALL: [Dir; 4] = [Dir::Up, Dir::Down, Dir::Left, Dir::Right];
-
-    fn opposite(self) -> Dir {
-        match self {
-            Dir::Up => Dir::Down,
-            Dir::Down => Dir::Up,
-            Dir::Left => Dir::Right,
-            Dir::Right => Dir::Left,
-        }
-    }
-
-    fn offset(self) -> Point {
-        match self {
-            Dir::Up => UP,
-            Dir::Down => DOWN,
-            Dir::Left => LEFT,
-            Dir::Right => RIGHT,
-        }
-    }
-}
-
 impl Tile {
     const TRACES: [Tile; 6] = [
         Tile::Vertical,
@@ -58,16 +29,16 @@ impl Tile {
         Tile::J,
     ];
 
-    fn connects(self, dir: Dir) -> bool {
-        matches!(
-            (self, dir),
-            (Tile::Vertical, Dir::Up | Dir::Down)
-                | (Tile::Horizontal, Dir::Left | Dir::Right)
-                | (Tile::F, Dir::Down | Dir::Right)
-                | (Tile::Seven, Dir::Down | Dir::Left)
-                | (Tile::L, Dir::Up | Dir::Right)
-                | (Tile::J, Dir::Up | Dir::Left)
-        )
+    fn get_directions(&self) -> Option<[Direction; 2]> {
+        Some(match self {
+            Tile::Vertical => [Direction::Up, Direction::Down],
+            Tile::Horizontal => [Direction::Left, Direction::Right],
+            Tile::J => [Direction::Left, Direction::Up],
+            Tile::L => [Direction::Right, Direction::Up],
+            Tile::F => [Direction::Right, Direction::Down],
+            Tile::Seven => [Direction::Left, Direction::Down],
+            _ => return None,
+        })
     }
 
     fn base_time(self) -> u64 {
@@ -86,21 +57,21 @@ impl Tile {
 impl Display for Tile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Obstruction => write!(f, "#"),
-            Self::Damaged => write!(f, "."),
-            Self::Vertical => write!(f, "|"),
-            Self::Horizontal => write!(f, "-"),
-            Self::F => write!(f, "F"),
-            Self::Seven => write!(f, "7"),
-            Self::L => write!(f, "L"),
-            Self::J => write!(f, "J"),
+            Self::Obstruction => write!(f, "█"),
+            Self::Damaged => write!(f, "·"),
+            Self::Vertical => write!(f, "│"),
+            Self::Horizontal => write!(f, "─"),
+            Self::F => write!(f, "┌"),
+            Self::Seven => write!(f, "┐"),
+            Self::L => write!(f, "└"),
+            Self::J => write!(f, "┘"),
         }
     }
 }
 struct Day09 {
     grid: Grid<Tile>,
-    // Possible shapes per cell. Empty = obstruction (no trace possible).
-    candidates: Vec<Vec<Vec<Tile>>>,
+    neighbors: Grid<Vec<Point>>,
+    non_obstructions: usize,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -115,102 +86,175 @@ impl FromStr for Day09 {
     type Err = DayError;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
+        let mut non_obstructions = 0;
+
         let grid = input
             .lines()
             .map(|line| {
                 line.chars()
                     .map(|ch| match ch {
-                        '.' => Ok(Tile::Damaged),
                         '#' => Ok(Tile::Obstruction),
-                        '|' => Ok(Tile::Vertical),
-                        '-' => Ok(Tile::Horizontal),
-                        'F' => Ok(Tile::F),
-                        '7' => Ok(Tile::Seven),
-                        'L' => Ok(Tile::L),
-                        'J' => Ok(Tile::J),
+                        '.' => {
+                            non_obstructions += 1;
+                            Ok(Tile::Damaged)
+                        }
+                        '|' => {
+                            non_obstructions += 1;
+                            Ok(Tile::Vertical)
+                        }
+                        '-' => {
+                            non_obstructions += 1;
+                            Ok(Tile::Horizontal)
+                        }
+                        'F' => {
+                            non_obstructions += 1;
+                            Ok(Tile::F)
+                        }
+                        '7' => {
+                            non_obstructions += 1;
+                            Ok(Tile::Seven)
+                        }
+                        'L' => {
+                            non_obstructions += 1;
+                            Ok(Tile::L)
+                        }
+                        'J' => {
+                            non_obstructions += 1;
+                            Ok(Tile::J)
+                        }
                         _ => Err(DayError::InvalidCharacter(ch)),
                     })
                     .collect::<Result<Vec<Tile>, Self::Err>>()
             })
             .collect::<Result<Vec<Vec<Tile>>, Self::Err>>()?;
 
-        let candidates = grid
+        let neighbors = grid
             .iter()
-            .map(|row| {
+            .enumerate()
+            .map(|(y, row)| {
                 row.iter()
-                    .map(|tile| match tile {
-                        Tile::Damaged => Tile::TRACES.to_vec(),
-                        Tile::Obstruction => Vec::new(),
-                        fixed => vec![*fixed],
+                    .enumerate()
+                    .map(|(x, tile)| {
+                        let point = Point::from((x, y));
+
+                        if let Some(directions) = tile.get_directions() {
+                            directions.iter().map(|d| point + *d).collect()
+                        } else if *tile == Tile::Damaged {
+                            DIRECTIONS_CARDINAL.iter().map(|d| point + *d).collect()
+                        } else {
+                            Vec::new()
+                        }
                     })
                     .collect()
             })
             .collect();
 
-        Ok(Day09 { grid, candidates })
+        Ok(Day09 {
+            grid,
+            neighbors,
+            non_obstructions,
+        })
     }
 }
 
+fn get_tile(point: Point, neighbors: &[Point]) -> Option<Tile> {
+    if neighbors.len() != 2 {
+        return None;
+    }
+
+    Tile::TRACES.iter().copied().find(|tile| {
+        let [d_1, d_2] = tile.get_directions().unwrap();
+        neighbors.contains(&(point + d_1)) && neighbors.contains(&(point + d_2))
+    })
+}
+
 impl Day09 {
-    fn cands_at(&self, p: Point) -> &[Tile] {
-        if p.x < 0 || p.y < 0 {
-            return &[];
-        }
-        self.candidates
-            .get(p.y as usize)
-            .and_then(|row| row.get(p.x as usize))
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
+    fn neighbors_picked(&self, point: Point) -> bool {
+        self.neighbors
+            .get_grid(&point)
+            .is_some_and(|neighbors| neighbors.len() == 2)
     }
 
-    fn is_consistent(&self, p: Point, shape: Tile) -> bool {
-        Dir::ALL.iter().all(|&d| {
-            let neighbor = self.cands_at(p + d.offset());
-            let back = d.opposite();
-            if shape.connects(d) {
-                neighbor.iter().any(|n| n.connects(back))
-            } else {
-                neighbor.is_empty() || neighbor.iter().any(|n| !n.connects(back))
-            }
-        })
+    fn connects(&self, start: Point, end: Point) -> bool {
+        self.neighbors
+            .get_grid(&end)
+            .is_some_and(|neighbors| neighbors.contains(&start))
     }
 
-    fn deduce_traces(&mut self) {
-        loop {
-            let mut changed = false;
+    fn get_next_tile(&self, start: Point, next: Point) -> Option<(Point, usize)> {
+        let mut previous = start;
+        let mut current = next;
+        let mut length = 2;
 
-            for y in 0..self.candidates.len() {
-                for x in 0..self.candidates[y].len() {
-                    let before = self.candidates[y][x].len();
-                    if before <= 1 {
-                        continue;
-                    }
-                    let p = Point {
-                        x: x as isize,
-                        y: y as isize,
-                    };
-                    let filtered: Vec<Tile> = self.candidates[y][x]
-                        .iter()
-                        .copied()
-                        .filter(|&shape| self.is_consistent(p, shape))
-                        .collect();
+        while current != start && self.neighbors_picked(current) {
+            let next = self
+                .neighbors
+                .get_grid(&current)?
+                .iter()
+                .find(|&possible_next| *possible_next != previous)?;
+            (previous, current, length) = (current, *next, length + 1)
+        }
 
-                    if filtered.len() != before {
-                        self.candidates[y][x] = filtered;
-                        changed = true;
-                    }
-                }
-            }
+        Some((current, length))
+    }
 
-            if !changed {
-                break;
+    fn determine_neighbors(&self, point: Point, part_two: bool) -> Option<Vec<Point>> {
+        let mut possible_neighbors: Vec<Point> = self
+            .neighbors
+            .get_grid(&point)?
+            .iter()
+            .copied()
+            .filter(|neighbor| self.connects(point, *neighbor))
+            .collect();
+
+        let actual_neighbors: Vec<Point> = possible_neighbors
+            .iter()
+            .copied()
+            .filter(|neighbor| self.neighbors_picked(*neighbor))
+            .collect();
+
+        if actual_neighbors.len() == 2 {
+            return Some(actual_neighbors);
+        }
+
+        if part_two && actual_neighbors.len() == 1 {
+            let actual_neighbor = actual_neighbors[0];
+            let (end, length) = self.get_next_tile(point, actual_neighbor)?;
+            if length < self.non_obstructions {
+                possible_neighbors.retain(|neighbor| *neighbor != end);
             }
         }
 
-        for (y, row) in self.candidates.iter().enumerate() {
-            for (x, cands) in row.iter().enumerate() {
-                if cands.len() == 1 {
-                    self.grid[y][x] = cands[0];
+        Some(possible_neighbors)
+    }
+
+    fn deduce_traces(&mut self, part_two: bool) {
+        let mut points: Vec<Point> = self
+            .grid
+            .iter()
+            .enumerate()
+            .flat_map(|(y, row)| {
+                row.iter().enumerate().filter_map(move |(x, tile)| {
+                    (*tile != Tile::Obstruction).then_some(Point::from((x, y)))
+                })
+            })
+            .collect();
+        let mut changed = true;
+
+        while changed {
+            changed = false;
+            points.retain(|point| {
+                self.neighbors
+                    .get_grid(point)
+                    .is_some_and(|neighbors| neighbors.len() > 2)
+            });
+
+            for &point in &points {
+                if let Some(neighbors) = self.determine_neighbors(point, part_two)
+                    && neighbors != *self.neighbors.get_grid(&point).unwrap()
+                {
+                    let _ = self.neighbors.set(&point, neighbors);
+                    changed = true;
                 }
             }
         }
@@ -218,21 +262,62 @@ impl Day09 {
 
     #[allow(dead_code)]
     fn to_image(&self) -> ImageBuffer<Rgb<u8>, Vec<u8>> {
-        let width = self.grid[0].len() as u32;
-        let height = self.grid.len() as u32;
+        let width = (self.grid[0].len() * 3) as u32;
+        let height = (self.grid.len() * 3) as u32;
         let mut img = ImageBuffer::new(width, height);
+
+        let mut tile_to_pixel = |x: usize, y: usize, pixel: [[u8; 3]; 3]| {
+            for (dy, row) in pixel.iter().enumerate() {
+                for (dx, &value) in row.iter().enumerate() {
+                    let color = if value == 0 {
+                        Rgb([255, 255, 255])
+                    } else if value == 2 {
+                        Rgb([100, 100, 100])
+                    } else {
+                        Rgb([0, 0, 0])
+                    };
+                    img.put_pixel((x * 3 + dx) as u32, (y * 3 + dy) as u32, color);
+                }
+            }
+        };
 
         for (i, row) in self.grid.iter().enumerate() {
             for (j, spot) in row.iter().enumerate() {
-                let pixel = match spot {
-                    Tile::Obstruction => Rgb([0, 0, 0]),
-                    _ => Rgb([255, 255, 255]),
+                let pixel: [[u8; 3]; 3] = match spot {
+                    Tile::Obstruction => [[2, 2, 2], [2, 2, 2], [2, 2, 2]],
+                    Tile::F => [[0, 0, 0], [0, 1, 1], [0, 1, 0]],
+                    Tile::L => [[0, 1, 0], [0, 1, 1], [0, 0, 0]],
+                    Tile::J => [[0, 1, 0], [1, 1, 0], [0, 0, 0]],
+                    Tile::Seven => [[0, 0, 0], [1, 1, 0], [0, 1, 0]],
+                    Tile::Damaged => [[0, 0, 0], [0, 1, 0], [0, 0, 0]],
+                    Tile::Vertical => [[0, 1, 0], [0, 1, 0], [0, 1, 0]],
+                    Tile::Horizontal => [[0, 0, 0], [1, 1, 1], [0, 0, 0]],
                 };
-                img.put_pixel(j as u32, i as u32, pixel);
+                tile_to_pixel(j, i, pixel);
             }
         }
 
         img
+    }
+
+    fn set_tiles(&mut self) {
+        let points: Vec<Point> = self
+            .grid
+            .iter()
+            .enumerate()
+            .flat_map(|(y, row)| {
+                row.iter().enumerate().filter_map(move |(x, tile)| {
+                    (*tile != Tile::Obstruction).then_some(Point::from((x, y)))
+                })
+            })
+            .collect();
+
+        for &point in &points {
+            let neighbors = self.neighbors.get_grid(&point).unwrap();
+            if let Some(tile) = get_tile(point, neighbors) {
+                let _ = self.grid.set(&point, tile);
+            }
+        }
     }
 
     fn print_time(&self) -> u64 {
@@ -256,17 +341,22 @@ pub fn part_one(input: &str) -> Option<u64> {
         }
     };
 
-    day.deduce_traces();
+    // let img = day.to_image();
+    // img.save("day09_before.png").unwrap();
 
-    // day.grid.print_grid();
+    day.deduce_traces(false);
+
+    day.set_tiles();
+
     // let img = day.to_image();
     // img.save("day09_part1.png").unwrap();
+    // // day.grid.print_grid();
 
     Some(day.print_time())
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let day = match Day09::from_str(input) {
+    let mut day = match Day09::from_str(input) {
         Ok(day) => day,
         Err(error) => {
             eprintln!("Error parsing input: {:?}", error);
@@ -274,7 +364,15 @@ pub fn part_two(input: &str) -> Option<u64> {
         }
     };
 
-    None
+    day.deduce_traces(true);
+
+    day.set_tiles();
+
+    // // day.grid.print_grid();
+    // let img = day.to_image();
+    // img.save("day09_part2.png").unwrap();
+
+    Some(day.print_time())
 }
 
 #[cfg(test)]
@@ -290,6 +388,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(2663193));
     }
 }
