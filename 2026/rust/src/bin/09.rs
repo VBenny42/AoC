@@ -84,47 +84,26 @@ impl FromStr for Day09 {
     type Err = ParseError;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
-        let mut non_obstructions = 0;
-
         let grid = input
             .lines()
             .map(|line| {
                 line.chars()
                     .map(|ch| match ch {
                         '#' => Ok(Tile::Obstruction),
-                        '.' => {
-                            non_obstructions += 1;
-                            Ok(Tile::Damaged)
-                        }
-                        '|' => {
-                            non_obstructions += 1;
-                            Ok(Tile::Vertical)
-                        }
-                        '-' => {
-                            non_obstructions += 1;
-                            Ok(Tile::Horizontal)
-                        }
-                        'F' => {
-                            non_obstructions += 1;
-                            Ok(Tile::F)
-                        }
-                        '7' => {
-                            non_obstructions += 1;
-                            Ok(Tile::Seven)
-                        }
-                        'L' => {
-                            non_obstructions += 1;
-                            Ok(Tile::L)
-                        }
-                        'J' => {
-                            non_obstructions += 1;
-                            Ok(Tile::J)
-                        }
+                        '.' => Ok(Tile::Damaged),
+                        '|' => Ok(Tile::Vertical),
+                        '-' => Ok(Tile::Horizontal),
+                        'F' => Ok(Tile::F),
+                        '7' => Ok(Tile::Seven),
+                        'L' => Ok(Tile::L),
+                        'J' => Ok(Tile::J),
                         _ => Err(ParseError::InvalidCharacter(ch)),
                     })
                     .collect::<Result<Vec<Tile>, Self::Err>>()
             })
             .collect::<Result<Vec<Vec<Tile>>, Self::Err>>()?;
+
+        let mut obstructions = 0;
 
         let neighbors = grid
             .iter()
@@ -140,12 +119,15 @@ impl FromStr for Day09 {
                         } else if *tile == Tile::Damaged {
                             DIRECTIONS_CARDINAL.iter().map(|d| point + *d).collect()
                         } else {
+                            obstructions += 1;
                             Vec::new()
                         }
                     })
                     .collect()
             })
             .collect();
+
+        let non_obstructions = grid.len() * grid[0].len() - obstructions;
 
         Ok(Day09 {
             grid,
@@ -265,6 +247,9 @@ impl Day09 {
                 if let Some(neighbors) = self.determine_neighbors(point, part_two)
                     && neighbors != *self.neighbors.get_grid(&point).unwrap()
                 {
+                    if let Some(tile) = get_tile(point, &neighbors) {
+                        let _ = self.grid.set(&point, tile);
+                    }
                     let _ = self.neighbors.set(&point, neighbors);
                     changed = true;
                 }
@@ -314,34 +299,16 @@ impl Day09 {
         img
     }
 
-    fn set_tiles(&mut self) {
-        let points: Vec<Point> = self
-            .grid
-            .iter()
-            .enumerate()
-            .flat_map(|(y, row)| {
-                row.iter().enumerate().filter_map(move |(x, tile)| {
-                    (*tile != Tile::Obstruction).then_some(Point::from((x, y)))
-                })
-            })
-            .collect();
-
-        for &point in &points {
-            let neighbors = self.neighbors.get_grid(&point).unwrap();
-            if let Some(tile) = get_tile(point, neighbors) {
-                let _ = self.grid.set(&point, tile);
-            }
-        }
-    }
-
     fn print_time(&self) -> u64 {
         let mut total = 0;
+
         for (y, row) in self.grid.iter().enumerate() {
             for (x, tile) in row.iter().enumerate() {
                 let factor = 1 + y as u64 + 1000 * x as u64;
                 total += tile.base_time() * factor;
             }
         }
+
         total
     }
 }
@@ -360,8 +327,6 @@ pub fn part_one(input: &str) -> Option<u64> {
 
     day.deduce_traces(false);
 
-    day.set_tiles();
-
     // let img = day.to_image();
     // img.save("day09_part1.png").unwrap();
     // // day.grid.print_grid();
@@ -379,8 +344,6 @@ pub fn part_two(input: &str) -> Option<u64> {
     };
 
     day.deduce_traces(true);
-
-    day.set_tiles();
 
     // // day.grid.print_grid();
     // let img = day.to_image();
