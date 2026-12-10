@@ -9,6 +9,7 @@ pub type Grid<T> = Vec<Vec<T>>;
 pub trait GridExt<T> {
     fn in_bounds(&self, point: &Point) -> bool;
     fn get_grid(&self, point: &Point) -> Option<&T>;
+    fn get_mut_grid(&mut self, point: &Point) -> Option<&mut T>;
     fn set(&mut self, point: &Point, value: T) -> Result<(), String>;
 
     fn get_neighbors(&self, point: &Point, directions: &[Point]) -> Vec<(&T, Point)> {
@@ -37,7 +38,7 @@ pub trait GridExt<T> {
         T: std::fmt::Display;
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Ord, PartialOrd)]
 pub struct Point {
     pub x: isize,
     pub y: isize,
@@ -204,6 +205,14 @@ impl<T> GridExt<T> for Grid<T> {
     fn get_grid(&self, point: &Point) -> Option<&T> {
         if self.in_bounds(point) {
             Some(&self[point.y as usize][point.x as usize])
+        } else {
+            None
+        }
+    }
+
+    fn get_mut_grid(&mut self, point: &Point) -> Option<&mut T> {
+        if self.in_bounds(point) {
+            Some(&mut self[point.y as usize][point.x as usize])
         } else {
             None
         }
