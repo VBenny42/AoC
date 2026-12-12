@@ -8,6 +8,7 @@ use std::{
 };
 
 use advent_of_code::{DIRECTIONS_CARDINAL, Grid, GridExt, Point};
+use image::Rgb;
 
 #[derive(Debug, Eq, PartialEq)]
 enum Tile {
@@ -247,6 +248,26 @@ impl Day10 {
 
         None
     }
+
+    #[allow(dead_code)]
+    fn to_images(&self, path: &str) {
+        let black = Rgb([0, 0, 0]);
+        let white = Rgb([255, 255, 255]);
+        let blue = Rgb([0, 0, 255]);
+        let red = Rgb([255, 0, 0]);
+
+        let mapper = |tile: &Tile| match tile {
+            Tile::Crystal => [[black; 3]; 3],
+            Tile::Robot => [[blue; 3]; 3],
+            Tile::Shelter => [[red; 3]; 3],
+            Tile::Path => [[white; 3], [white, black, white], [white; 3]],
+        };
+
+        for (i, region) in self.regions.iter().enumerate() {
+            let img = region.to_image_multi(mapper);
+            img.save(format!("{path}_{i}.png")).unwrap();
+        }
+    }
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
@@ -259,6 +280,8 @@ pub fn part_one(input: &str) -> Option<u64> {
     };
 
     let mut product = 1;
+
+    // day.to_images("day10");
 
     for i in 0..day.regions.len() {
         let mut sum = 0;

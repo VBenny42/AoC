@@ -1,6 +1,6 @@
 use std::fmt::{Debug, Display};
 
-use image::ImageBuffer;
+use image::{ImageBuffer, Rgb};
 
 pub mod template;
 
@@ -32,6 +32,10 @@ pub trait GridExt<T> {
     fn to_image<F>(&self, f: F) -> ImageBuffer<image::Rgb<u8>, Vec<u8>>
     where
         F: Fn(&T) -> [u8; 3];
+
+    fn to_image_multi<const N: usize, F>(&self, f: F) -> ImageBuffer<Rgb<u8>, Vec<u8>>
+    where
+        F: Fn(&T) -> [[Rgb<u8>; N]; N];
 
     fn print_grid(&self)
     where
@@ -169,15 +173,6 @@ impl Direction {
             Direction::Right => Direction::Left,
         }
     }
-
-    pub fn offset(self) -> Point {
-        match self {
-            Direction::Up => UP,
-            Direction::Down => DOWN,
-            Direction::Left => LEFT,
-            Direction::Right => RIGHT,
-        }
-    }
 }
 
 pub const UP: Point = Point { x: 0, y: -1 };
@@ -243,15 +238,39 @@ impl<T> GridExt<T> for Grid<T> {
     where
         F: Fn(&T) -> [u8; 3],
     {
+        let width = self[0].len() as u32;
         let height = self.len() as u32;
-        let width = if height > 0 { self[0].len() as u32 } else { 0 };
         let mut img = ImageBuffer::new(width, height);
+
         for (y, row) in self.iter().enumerate() {
             for (x, item) in row.iter().enumerate() {
                 let pixel = image::Rgb(f(item));
                 img.put_pixel(x as u32, y as u32, pixel);
             }
         }
+
+        img
+    }
+
+    fn to_image_multi<const N: usize, F>(&self, f: F) -> ImageBuffer<Rgb<u8>, Vec<u8>>
+    where
+        F: Fn(&T) -> [[Rgb<u8>; N]; N],
+    {
+        let width = (self[0].len() * N) as u32;
+        let height = (self.len() * N) as u32;
+        let mut img = ImageBuffer::<Rgb<u8>, Vec<u8>>::new(width, height);
+
+        for (i, row) in self.iter().enumerate() {
+            for (j, item) in row.iter().enumerate() {
+                let tile = f(item);
+                for (dy, tile_row) in tile.iter().enumerate() {
+                    for (dx, &value) in tile_row.iter().enumerate() {
+                        img.put_pixel((j * N + dx) as u32, (i * N + dy) as u32, value);
+                    }
+                }
+            }
+        }
+
         img
     }
 }
