@@ -224,33 +224,46 @@ pub fn part_one(input: &str) -> Option<u64> {
         })
         .collect::<Option<Vec<Vec<Vec<usize>>>>>()?;
 
-    let mapper = |id: &char| -> [u8; 3] {
-        let hue = (*(ids.get(id).unwrap()) as f32 / names.len() as f32) * 360.0;
-        let (s, v) = (0.85_f32, 0.95_f32);
-
-        let c = v * s;
-        let x = c * (1.0 - ((hue / 60.0) % 2.0 - 1.0).abs());
-        let m = v - c;
-
-        let (r, g, b) = match (hue / 60.0) as u32 {
-            0 => (c, x, 0.0),
-            1 => (x, c, 0.0),
-            2 => (0.0, c, x),
-            3 => (0.0, x, c),
-            4 => (x, 0.0, c),
-            _ => (c, 0.0, x),
-        };
-
-        [
-            ((r + m) * 255.0) as u8,
-            ((g + m) * 255.0) as u8,
-            ((b + m) * 255.0) as u8,
-        ]
-    };
-    for (c, r) in day.rooms.iter() {
-        let img = r.recursive.to_image(mapper);
-        img.save(format!("day12_recursive_grid_{}.png", c)).unwrap();
-    }
+    // Uncomment to generate pictures
+    // let mapper_recursive = |id: &char| -> [u8; 3] {
+    //     let hue = (*(ids.get(id).unwrap()) as f32 / names.len() as f32) * 360.0;
+    //     let (s, v) = (0.85_f32, 0.95_f32);
+    //
+    //     let c = v * s;
+    //     let x = c * (1.0 - ((hue / 60.0) % 2.0 - 1.0).abs());
+    //     let m = v - c;
+    //
+    //     let (r, g, b) = match (hue / 60.0) as u32 {
+    //         0 => (c, x, 0.0),
+    //         1 => (x, c, 0.0),
+    //         2 => (0.0, c, x),
+    //         3 => (0.0, x, c),
+    //         4 => (x, 0.0, c),
+    //         _ => (c, 0.0, x),
+    //     };
+    //
+    //     [
+    //         ((r + m) * 255.0) as u8,
+    //         ((g + m) * 255.0) as u8,
+    //         ((b + m) * 255.0) as u8,
+    //     ]
+    // };
+    // let mapper_mundane = |tile: &Tile| -> [u8; 3] {
+    //     match *tile {
+    //         Tile::Wall => [0; 3],
+    //         Tile::Empty => [255; 3],
+    //     }
+    // };
+    // for (i, (c, r)) in day.rooms.iter().enumerate() {
+    //     let img_recursive = r.recursive.to_image(mapper_recursive);
+    //     img_recursive
+    //         .save(format!("day12_recursive_grid_{i}_{}.png", c))
+    //         .unwrap();
+    //     let img_mundane = r.mundane.to_image(mapper_mundane);
+    //     img_mundane
+    //         .save(format!("day12_mundane_grid_{i}_{}.png", c))
+    //         .unwrap();
+    // }
 
     let mut table: Vec<Costs> = names
         .iter()
