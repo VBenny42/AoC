@@ -1,6 +1,12 @@
 advent_of_code::solution!(12, 1);
 
-use std::{collections::HashMap, str::FromStr};
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap, HashSet},
+    str::FromStr,
+};
+
+use advent_of_code::{DIRECTIONS_CARDINAL, Direction, Grid, GridExt, Point};
 
 #[derive(Debug, Eq, PartialEq)]
 enum Tile {
@@ -10,8 +16,8 @@ enum Tile {
 
 #[derive(Debug)]
 struct Room {
-    recursive: Vec<Vec<char>>,
-    mundane: Vec<Vec<Tile>>,
+    recursive: Grid<char>,
+    mundane: Grid<Tile>,
 }
 
 #[derive(Debug)]
@@ -67,6 +73,128 @@ impl FromStr for Day12 {
     }
 }
 
+type Costs = [[Option<u64>; 3]; 4];
+
+fn entrances(h: usize, w: usize) -> [Point; 4] {
+    [
+        Point::from((0, h / 2)),
+        Point::from((w / 2, 0)),
+        Point::from((w - 1, h / 2)),
+        Point::from((w / 2, h - 1)),
+    ]
+}
+
+impl Room {
+    fn mundane_costs(&self) -> Costs {
+        let h = self.mundane.len();
+        let w = self.mundane[0].len();
+        let ent = entrances(h, w);
+        let mut costs: Costs = [[None; 3]; 4];
+
+        for i in 0..3 {
+            let exits = &ent[i + 1..];
+            let mut frontier = vec![ent[i]];
+            let mut taken: HashSet<Point> = frontier.iter().copied().collect();
+            let mut found = 0;
+            let mut step = 0u64;
+
+            'bfs: while !frontier.is_empty() {
+                step += 1;
+                let mut next = Vec::new();
+
+                for &point in &frontier {
+                    for dir in DIRECTIONS_CARDINAL {
+                        let new_point = point + dir;
+                        // exited
+                        if !self.mundane.in_bounds(&new_point) {
+                            if let Some(exit_index) = exits.iter().position(|&e| e == point)
+                                && costs[i][exit_index].is_none()
+                            {
+                                costs[i][exit_index] = Some(step);
+                                costs[i + 1 + exit_index][2 - exit_index] = Some(step);
+                                found += 1;
+                                if found == exits.len() {
+                                    break 'bfs;
+                                }
+                            }
+                            continue;
+                        }
+                        if *self.mundane.get_grid(&point).unwrap() == Tile::Wall {
+                            continue;
+                        }
+                        if taken.insert(new_point) {
+                            next.push(new_point);
+                        }
+                    }
+                }
+
+                frontier = next;
+            }
+        }
+
+        costs
+    }
+}
+
+fn advance(p: Point, dir: usize) -> Point {
+    match dir {
+        0 => p + Direction::Right,
+        1 => p + Direction::Down,
+        2 => p + Direction::Left,
+        _ => p + Direction::Up,
+    }
+}
+
+fn lift(map: &Grid<usize>, table: &[Costs]) -> Costs {
+    let h = map.len();
+    let w = map[0].len();
+    let ent = entrances(h, w);
+    let mut costs: Costs = [[None; 3]; 4];
+
+    for i in 0..3 {
+        let exits = &ent[i + 1..];
+        let point = ent[i];
+
+        let mut heap = BinaryHeap::new();
+        heap.push(Reverse((0u64, point, i)));
+        let mut taken: HashSet<(Point, usize)> = HashSet::new();
+        let mut found = 0;
+
+        while let Some(Reverse((cost, p, dir))) = heap.pop() {
+            if !taken.insert((p, dir)) {
+                continue;
+            }
+
+            if !map.in_bounds(&p) {
+                if let Some(exit_index) = exits
+                    .iter()
+                    .position(|&exit_point| advance(exit_point, dir) == p)
+                    && costs[i][exit_index].is_none()
+                {
+                    costs[i][exit_index] = Some(cost);
+                    costs[i + 1 + exit_index][2 - exit_index] = Some(cost);
+                    found += 1;
+                    if found == exits.len() {
+                        break;
+                    }
+                }
+                continue;
+            }
+
+            let room = *map.get_grid(&p).unwrap();
+            (0..3).for_each(|turn| {
+                if let Some(step_cost) = table[room][dir][turn] {
+                    let new_dir = (dir + 3 + turn) % 4;
+                    let new_point = advance(p, new_dir);
+                    heap.push(Reverse((cost + step_cost, new_point, new_dir)));
+                }
+            });
+        }
+    }
+
+    costs
+}
+
 pub fn part_one(input: &str) -> Option<u64> {
     let day = match Day12::from_str(input) {
         Ok(day) => day,
@@ -76,7 +204,66 @@ pub fn part_one(input: &str) -> Option<u64> {
         }
     };
 
-    None
+    let mut names: Vec<char> = day.rooms.keys().copied().collect();
+    names.sort_unstable();
+    let ids: HashMap<char, usize> = names.iter().enumerate().map(|(i, &c)| (c, i)).collect();
+
+    // Recursive diagrams as room ids.
+    let recursive: Vec<Vec<Vec<usize>>> = names
+        .iter()
+        .map(|name| {
+            day.rooms[name]
+                .recursive
+                .iter()
+                .map(|row| {
+                    row.iter()
+                        .map(|ch| ids.get(ch).copied())
+                        .collect::<Option<Vec<usize>>>()
+                })
+                .collect::<Option<Vec<Vec<usize>>>>()
+        })
+        .collect::<Option<Vec<Vec<Vec<usize>>>>>()?;
+
+    let mapper = |id: &char| -> [u8; 3] {
+        let hue = (*(ids.get(id).unwrap()) as f32 / names.len() as f32) * 360.0;
+        let (s, v) = (0.85_f32, 0.95_f32);
+
+        let c = v * s;
+        let x = c * (1.0 - ((hue / 60.0) % 2.0 - 1.0).abs());
+        let m = v - c;
+
+        let (r, g, b) = match (hue / 60.0) as u32 {
+            0 => (c, x, 0.0),
+            1 => (x, c, 0.0),
+            2 => (0.0, c, x),
+            3 => (0.0, x, c),
+            4 => (x, 0.0, c),
+            _ => (c, 0.0, x),
+        };
+
+        [
+            ((r + m) * 255.0) as u8,
+            ((g + m) * 255.0) as u8,
+            ((b + m) * 255.0) as u8,
+        ]
+    };
+    for (c, r) in day.rooms.iter() {
+        let img = r.recursive.to_image(mapper);
+        img.save(format!("day12_recursive_grid_{}.png", c)).unwrap();
+    }
+
+    let mut table: Vec<Costs> = names
+        .iter()
+        .map(|name| day.rooms[name].mundane_costs())
+        .collect();
+
+    for _ in 0..=8 {
+        let new_table: Vec<Costs> = recursive.iter().map(|map| lift(map, &table)).collect();
+        table = new_table;
+    }
+
+    let root = *ids.get(&'T')?;
+    table[root][0][1].map(|cost| cost - 1)
 }
 
 #[cfg(test)]
