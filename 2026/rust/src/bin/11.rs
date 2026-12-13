@@ -86,10 +86,6 @@ impl Instruction {
     fn get_backward_ranges(&self, ranges: &[RangeInclusive<i64>]) -> Vec<RangeInclusive<i64>> {
         let mut before = Vec::new();
 
-        let condition = match self {
-            Self::Plus(_, condition) | Self::Minus(_, condition) => condition,
-        };
-
         for range in ranges {
             let base_range = match self {
                 Self::Plus(x, _) => {
@@ -100,8 +96,8 @@ impl Instruction {
                 }
             };
 
-            match condition {
-                Some((sign, y)) => {
+            match self {
+                Self::Plus(_, Some((sign, y))) | Self::Minus(_, Some((sign, y))) => {
                     let run_range = match sign {
                         true => RangeInclusive::<i64>::from(i64::MIN..=(y - 1)),
                         false => RangeInclusive::<i64>::from((y + 1)..=i64::MAX),
@@ -118,7 +114,7 @@ impl Instruction {
                         before.push(r);
                     }
                 }
-                None => {
+                _ => {
                     before.push(base_range);
                 }
             }
